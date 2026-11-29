@@ -2,7 +2,6 @@
 package com.leafearn.app;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -60,7 +59,6 @@ public class MainActivity extends AppCompatActivity
     private boolean loading = false;
     private boolean showing = false;
     private boolean adLoaded = false;
-    private boolean fcmTokenDialogShown = false;
 
     private String activePlacement = DEFAULT_PLACEMENT;
     private String lastError = "Unity SDK initializing...";
@@ -112,7 +110,7 @@ public class MainActivity extends AppCompatActivity
                         "  function cleanBadge() {" +
                         "    document.querySelectorAll('a, div, button, span').forEach(function(el) {" +
                         "      if (el.innerText && el.innerText.trim() === 'Built on Hatchable') {" +
-                        "        var target = el.closest('a') || el.closest('div[style*=\"fixed\"]') || el;" +
+                        "        var target = el.closest('a') || el.closest('div[style*=\\\"fixed\\\"]') || el;" +
                         "        target.style.setProperty('display', 'none', 'important');" +
                         "      }" +
                         "    });" +
@@ -123,8 +121,8 @@ public class MainActivity extends AppCompatActivity
 
                 view.evaluateJavascript(hideBadgeJs, null);
 
-                // Automatically fetch the FCM token after the page loads.
-                fetchAndShowFcmToken();
+                // Silently register FCM token with the web app.
+                fetchAndRegisterFcmToken();
             }
 
             @Override
@@ -201,8 +199,8 @@ public class MainActivity extends AppCompatActivity
         }
     }
 
-    // Fetch FCM token and display it in a copyable dialog.
-    private void fetchAndShowFcmToken() {
+    // Fetch FCM token and silently send it to the web app.
+    private void fetchAndRegisterFcmToken() {
 
         FirebaseMessaging.getInstance()
                 .getToken()
@@ -224,72 +222,24 @@ public class MainActivity extends AppCompatActivity
                         return;
                     }
 
-                    Log.d(TAG, "FCM token generated successfully");
+                    Log.d(TAG, "FCM token retrieved successfully");
 
-                    // Send token to the web app callback if it exists.
                     if (webView != null) {
                         String safeToken = JSONObject.quote(token);
 
-                        webView.post(() ->
+                        webView.post(() -> {
+                            if (webView != null) {
                                 webView.evaluateJavascript(
                                         "if(window.onLeafEarnFcmToken){" +
                                         "window.onLeafEarnFcmToken(" +
                                         safeToken +
                                         ");}",
                                         null
-                                )
-                        );
+                                );
+                            }
+                        });
                     }
-
-                    // Show the token popup only once per app session.
-                    runOnUiThread(() -> {
-                        if (isFinishing()
-                                || isDestroyed()
-                                || fcmTokenDialogShown) {
-                            return;
-                        }
-
-                        fcmTokenDialogShown = true;
-                        showFcmTokenDialog(token);
-                    });
                 });
-    }
-
-    private void showFcmTokenDialog(String token) {
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Leaf Earn FCM Token")
-                .setMessage(
-                        "Your device FCM token is ready.\n\n" +
-                        token +
-                        "\n\nCopy this token for Firebase test notification."
-                )
-                .setPositiveButton("Copy Token", (d, which) -> {
-
-                    ClipboardManager clipboard =
-                            (ClipboardManager) getSystemService(
-                                    Context.CLIPBOARD_SERVICE
-                            );
-
-                    if (clipboard != null) {
-                        ClipData clip = ClipData.newPlainText(
-                                "Leaf Earn FCM Token",
-                                token
-                        );
-
-                        clipboard.setPrimaryClip(clip);
-                    }
-
-                    new AlertDialog.Builder(MainActivity.this)
-                            .setMessage("FCM token copied to clipboard.")
-                            .setPositiveButton("OK", null)
-                            .show();
-                })
-                .setNegativeButton("Close", null)
-                .setCancelable(false)
-                .create();
-
-        dialog.show();
     }
 
     public class AppNotificationBridge {
@@ -397,7 +347,7 @@ public class MainActivity extends AppCompatActivity
 
         @JavascriptInterface
         public void getFCMToken() {
-            fetchAndShowFcmToken();
+            fetchAndRegisterFcmToken();
         }
 
         @JavascriptInterface
@@ -493,7 +443,6 @@ public class MainActivity extends AppCompatActivity
         );
     }
 
-     
     public class UnityAdsBridge {
 
         @JavascriptInterface
@@ -632,4 +581,4 @@ public class MainActivity extends AppCompatActivity
             super.onBackPressed();
         }
     }
-                     }
+}
