@@ -606,4 +606,89 @@ public class MainActivity extends AppCompatActivity
                             }
 
                             @Override
-                            public void onUnityAds
+                            public void onUnityAdsShowFailure(
+                                    String id,
+                                    UnityAds.UnityAdsShowError error,
+                                    String message) {
+
+                                showing = false;
+
+                                String reason =
+                                        error.name() + ": " + message;
+
+                                Log.e(TAG, "Show failed: " + reason);
+                                notifyWebFailure(reason);
+                                loadRewardedAd(activePlacement);
+                            }
+
+                            @Override
+                            public void onUnityAdsShowComplete(
+                                    String id,
+                                    UnityAds.UnityAdsShowCompletionState state) {
+
+                                showing = false;
+
+                                if (state ==
+                                        UnityAds.UnityAdsShowCompletionState.COMPLETED) {
+                                    Log.d(TAG, "Ad completed");
+                                    notifyWebComplete();
+                                } else {
+                                    notifyWebFailure("Ad was not completed.");
+                                }
+
+                                loadRewardedAd(activePlacement);
+                            }
+                        }
+                );
+            });
+        }
+    }
+
+    private void notifyWebComplete() {
+        if (webView == null) return;
+
+        webView.post(() -> webView.evaluateJavascript(
+                "if(window.onUnityRewardedComplete)" +
+                        "{window.onUnityRewardedComplete();}",
+                null
+        ));
+    }
+
+    private void notifyWebFailure(String reason) {
+        if (webView == null) return;
+
+        String safeReason = JSONObject.quote(
+                reason == null ? "Unity ad failed." : reason
+        );
+
+        webView.post(() -> webView.evaluateJavascript(
+                "if(window.onUnityRewardedFailed)" +
+                        "{window.onUnityRewardedFailed(" +
+                        safeReason + ");}",
+                null
+        ));
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+
+        if (webView != null) {
+            webView.removeJavascriptInterface("AndroidUnityAds");
+            webView.removeJavascriptInterface("Android");
+            webView.destroy();
+            webView = null;
+        }
+
+        super.onDestroy();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+        }
