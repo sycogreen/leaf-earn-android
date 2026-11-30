@@ -1,4 +1,3 @@
-
 package com.leafearn.app;
 
 import android.annotation.SuppressLint;
@@ -41,6 +40,9 @@ public class MainActivity extends AppCompatActivity
         implements IUnityAdsInitializationListener {
 
     private static final String TAG = "LeafEarnUnity";
+
+    private static final String APP_HOST = "leaf-earn.hatchable.site";
+    private static final String APP_BASE_URL = "https://" + APP_HOST;
 
     private static final String GAME_ID = "800437007";
     private static final String DEFAULT_PLACEMENT = "BP_Rewarded_Android";
@@ -110,7 +112,7 @@ public class MainActivity extends AppCompatActivity
                         "  function cleanBadge() {" +
                         "    document.querySelectorAll('a, div, button, span').forEach(function(el) {" +
                         "      if (el.innerText && el.innerText.trim() === 'Built on Hatchable') {" +
-                        "        var target = el.closest('a') || el.closest('div[style*=\\\"fixed\\\"]') || el;" +
+                        "        var target = el.closest('a') || el.closest('div[style*=\\\\\\\"fixed\\\\\\\"]') || el;" +
                         "        target.style.setProperty('display', 'none', 'important');" +
                         "      }" +
                         "    });" +
@@ -129,8 +131,10 @@ public class MainActivity extends AppCompatActivity
             public boolean shouldOverrideUrlLoading(
                     WebView view, String url) {
 
-                if (url.startsWith(
-                        "https://leaf-earn.hatchable.site")) {
+                Uri uri = Uri.parse(url);
+
+                if ("https".equalsIgnoreCase(uri.getScheme())
+                        && APP_HOST.equalsIgnoreCase(uri.getHost())) {
                     return false;
                 }
 
@@ -156,7 +160,109 @@ public class MainActivity extends AppCompatActivity
                 this
         );
 
-        webView.loadUrl("https://leaf-earn.hatchable.site");
+        // Cold start: notification extras are available here.
+        String launchUrl = getNotificationLaunchUrl(getIntent());
+
+        if (launchUrl == null) {
+            launchUrl = APP_BASE_URL + "/";
+        }
+
+        webView.loadUrl(launchUrl);
+    }
+
+    /**
+     * Warm start: Android reuses the existing MainActivity instance
+     * when the notification PendingIntent has SINGLE_TOP.
+     */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+
+        setIntent(intent);
+
+        String launchUrl = getNotificationLaunchUrl(intent);
+
+        if (launchUrl != null && webView != null) {
+            webView.post(() -> {
+                if (webView != null) {
+                    webView.loadUrl(launchUrl);
+                }
+            });
+        }
+    }
+
+    /**
+     * Extracts and validates notification deep-link information.
+     * Only the production Leaf Earn domain is accepted.
+     */
+    private String getNotificationLaunchUrl(Intent intent) {
+        if (intent == null) return null;
+
+        String url = intent.getStringExtra("leaf_notification_url");
+
+        if (url == null || url.trim().isEmpty()) {
+            url = intent.getStringExtra("url");
+        }
+
+        String targetRoute = intent.getStringExtra("target_route");
+
+        if ((url == null || url.trim().isEmpty())
+                && targetRoute != null
+                && !targetRoute.trim().isEmpty()) {
+            url = targetRoute.trim();
+        }
+
+        // Also support a URL supplied as the Intent's data URI.
+        if ((url == null || url.trim().isEmpty())
+                && intent.getData() != null) {
+            url = intent.getData().toString();
+        }
+
+        if (url == null || url.trim().isEmpty()) {
+            return null;
+        }
+
+        url = url.trim();
+
+        // Convert relative routes into production absolute URLs.
+        if (url.startsWith("/")) {
+            url = APP_BASE_URL + url;
+        } else if (!url.startsWith("https://")) {
+            url = APP_BASE_URL + "/" + url;
+        }
+
+        Uri parsed = Uri.parse(url);
+
+        // Do not allow arbitrary notification data to open external sites.
+        if (!"https".equalsIgnoreCase(parsed.getScheme())
+                || !APP_HOST.equalsIgnoreCase(parsed.getHost())) {
+            Log.w(TAG, "Rejected notification URL outside Leaf Earn domain.");
+            return null;
+        }
+
+        String notificationId =
+                intent.getStringExtra("leaf_notification_id");
+
+        if (notificationId == null || notificationId.trim().isEmpty()) {
+            notificationId = intent.getStringExtra("notification_id");
+        }
+
+        // Preserve notification_id so the web app can mark the
+        // exact notification as read after the user opens it.
+        if (notificationId != null
+                && !notificationId.trim().isEmpty()
+                && parsed.getQueryParameter("notification_id") == null) {
+
+            url = parsed.buildUpon()
+                    .appendQueryParameter(
+                            "notification_id",
+                            notificationId.trim()
+                    )
+                    .build()
+                    .toString();
+        }
+
+        return url;
     }
 
     private void createNotificationChannel() {
@@ -492,12 +598,7 @@ public class MainActivity extends AppCompatActivity
                                 Log.d(TAG, "Ad started: " + id);
                             }
 
-                            @Override
-                            public void onUnityAdsShowClick(String id) {
-                                Log.d(TAG, "Ad clicked: " + id);
-                            }
-
-                            @Override
+   @Override
                             public void onUnityAdsShowFailure(
                                     String id,
                                     UnityAds.UnityAdsShowError error,
@@ -538,8 +639,8 @@ public class MainActivity extends AppCompatActivity
         if (webView == null) return;
 
         webView.post(() -> webView.evaluateJavascript(
-                "if(window.onUnityRewardedComplete)"
-                        + "{window.onUnityRewardedComplete();}",
+                "if(window.onUnityRewardedComplete)" +
+                        "{window.onUnityRewardedComplete();}",
                 null
         ));
     }
@@ -552,9 +653,9 @@ public class MainActivity extends AppCompatActivity
         );
 
         webView.post(() -> webView.evaluateJavascript(
-                "if(window.onUnityRewardedFailed)"
-                        + "{window.onUnityRewardedFailed("
-                        + safeReason + ");}",
+                "if(window.onUnityRewardedFailed)" +
+                        "{window.onUnityRewardedFailed(" +
+                        safeReason + ");}",
                 null
         ));
     }
@@ -581,4 +682,4 @@ public class MainActivity extends AppCompatActivity
             super.onBackPressed();
         }
     }
-}
+                }
