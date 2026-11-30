@@ -1,3 +1,4 @@
+
 package com.leafearn.app;
 
 import android.annotation.SuppressLint;
@@ -109,21 +110,20 @@ public class MainActivity extends AppCompatActivity
 
                 String hideBadgeJs =
                         "(function() {" +
-                        "  function cleanBadge() {" +
-                        "    document.querySelectorAll('a, div, button, span').forEach(function(el) {" +
-                        "      if (el.innerText && el.innerText.trim() === 'Built on Hatchable') {" +
-                        "        var target = el.closest('a') || el.closest('div[style*=\\\\\\\"fixed\\\\\\\"]') || el;" +
-                        "        target.style.setProperty('display', 'none', 'important');" +
-                        "      }" +
-                        "    });" +
-                        "  }" +
-                        "  cleanBadge();" +
-                        "  setInterval(cleanBadge, 500);" +
+                        " function cleanBadge() {" +
+                        "  document.querySelectorAll('a,div,button,span').forEach(function(el) {" +
+                        "   if(el.innerText && el.innerText.trim()==='Built on Hatchable') {" +
+                        "    var target=el.closest('a') || el.closest('div[style*=\\\\\\\"fixed\\\\\\\"]') || el;" +
+                        "    target.style.setProperty('display','none','important');" +
+                        "   }" +
+                        "  });" +
+                        " }" +
+                        " cleanBadge();" +
+                        " setInterval(cleanBadge,500);" +
                         "})();";
 
                 view.evaluateJavascript(hideBadgeJs, null);
 
-                // Silently register FCM token with the web app.
                 fetchAndRegisterFcmToken();
             }
 
@@ -160,7 +160,6 @@ public class MainActivity extends AppCompatActivity
                 this
         );
 
-        // Cold start: notification extras are available here.
         String launchUrl = getNotificationLaunchUrl(getIntent());
 
         if (launchUrl == null) {
@@ -170,14 +169,9 @@ public class MainActivity extends AppCompatActivity
         webView.loadUrl(launchUrl);
     }
 
-    /**
-     * Warm start: Android reuses the existing MainActivity instance
-     * when the notification PendingIntent has SINGLE_TOP.
-     */
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-
         setIntent(intent);
 
         String launchUrl = getNotificationLaunchUrl(intent);
@@ -191,10 +185,6 @@ public class MainActivity extends AppCompatActivity
         }
     }
 
-    /**
-     * Extracts and validates notification deep-link information.
-     * Only the production Leaf Earn domain is accepted.
-     */
     private String getNotificationLaunchUrl(Intent intent) {
         if (intent == null) return null;
 
@@ -212,7 +202,6 @@ public class MainActivity extends AppCompatActivity
             url = targetRoute.trim();
         }
 
-        // Also support a URL supplied as the Intent's data URI.
         if ((url == null || url.trim().isEmpty())
                 && intent.getData() != null) {
             url = intent.getData().toString();
@@ -224,7 +213,6 @@ public class MainActivity extends AppCompatActivity
 
         url = url.trim();
 
-        // Convert relative routes into production absolute URLs.
         if (url.startsWith("/")) {
             url = APP_BASE_URL + url;
         } else if (!url.startsWith("https://")) {
@@ -233,7 +221,6 @@ public class MainActivity extends AppCompatActivity
 
         Uri parsed = Uri.parse(url);
 
-        // Do not allow arbitrary notification data to open external sites.
         if (!"https".equalsIgnoreCase(parsed.getScheme())
                 || !APP_HOST.equalsIgnoreCase(parsed.getHost())) {
             Log.w(TAG, "Rejected notification URL outside Leaf Earn domain.");
@@ -247,8 +234,6 @@ public class MainActivity extends AppCompatActivity
             notificationId = intent.getStringExtra("notification_id");
         }
 
-        // Preserve notification_id so the web app can mark the
-        // exact notification as read after the user opens it.
         if (notificationId != null
                 && !notificationId.trim().isEmpty()
                 && parsed.getQueryParameter("notification_id") == null) {
@@ -305,19 +290,14 @@ public class MainActivity extends AppCompatActivity
         }
     }
 
-    // Fetch FCM token and silently send it to the web app.
     private void fetchAndRegisterFcmToken() {
-
         FirebaseMessaging.getInstance()
                 .getToken()
                 .addOnCompleteListener(task -> {
 
                     if (!task.isSuccessful()) {
-                        Log.e(
-                                TAG,
-                                "FCM token retrieval failed",
-                                task.getException()
-                        );
+                        Log.e(TAG, "FCM token retrieval failed",
+                                task.getException());
                         return;
                     }
 
@@ -413,10 +393,7 @@ public class MainActivity extends AppCompatActivity
                     Notification.Builder builder;
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        builder = new Notification.Builder(
-                                ctx,
-                                CHANNEL_ID
-                        );
+                        builder = new Notification.Builder(ctx, CHANNEL_ID);
                     } else {
                         builder = new Notification.Builder(ctx);
                     }
@@ -598,14 +575,21 @@ public class MainActivity extends AppCompatActivity
                                 Log.d(TAG, "Ad started: " + id);
                             }
 
-   @Override
+                            @Override
+                            public void onUnityAdsShowClick(String id) {
+                                Log.d(TAG, "Ad clicked: " + id);
+                            }
+
+                            @Override
                             public void onUnityAdsShowFailure(
                                     String id,
                                     UnityAds.UnityAdsShowError error,
                                     String message) {
 
                                 showing = false;
-                                String reason = error.name() + ": " + message;
+
+                                String reason =
+                                        error.name() + ": " + message;
 
                                 Log.e(TAG, "Show failed: " + reason);
                                 notifyWebFailure(reason);
@@ -682,4 +666,5 @@ public class MainActivity extends AppCompatActivity
             super.onBackPressed();
         }
     }
-                }
+                                        }
+                
