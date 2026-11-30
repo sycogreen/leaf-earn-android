@@ -1,6 +1,7 @@
 
 package com.leafearn.app;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -26,6 +27,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.firebase.messaging.FirebaseMessaging;
@@ -113,7 +115,7 @@ public class MainActivity extends AppCompatActivity
                         " function cleanBadge() {" +
                         "  document.querySelectorAll('a,div,button,span').forEach(function(el) {" +
                         "   if(el.innerText && el.innerText.trim()==='Built on Hatchable') {" +
-                        "    var target=el.closest('a') || el.closest('div[style*=\\\\\\\"fixed\\\\\\\"]') || el;" +
+                        "    var target=el.closest('a') || el.closest('div[style*=\\\"fixed\\\"]') || el;" +
                         "    target.style.setProperty('display','none','important');" +
                         "   }" +
                         "  });" +
@@ -167,6 +169,14 @@ public class MainActivity extends AppCompatActivity
         }
 
         webView.loadUrl(launchUrl);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            fetchAndRegisterFcmToken();
+        }
     }
 
     @Override
@@ -277,16 +287,31 @@ public class MainActivity extends AppCompatActivity
     private void requestNotificationPermission() {
         if (Build.VERSION.SDK_INT >= 33) {
             if (checkSelfPermission(
-                    android.Manifest.permission.POST_NOTIFICATIONS
+                    Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED) {
 
                 requestPermissions(
                         new String[]{
-                                android.Manifest.permission.POST_NOTIFICATIONS
+                                Manifest.permission.POST_NOTIFICATIONS
                         },
                         NOTIFICATION_PERMISSION_REQUEST
                 );
             }
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+            int requestCode,
+            @NonNull String[] permissions,
+            @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST
+                && grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            createNotificationChannel();
+            fetchAndRegisterFcmToken();
         }
     }
 
@@ -581,90 +606,4 @@ public class MainActivity extends AppCompatActivity
                             }
 
                             @Override
-                            public void onUnityAdsShowFailure(
-                                    String id,
-                                    UnityAds.UnityAdsShowError error,
-                                    String message) {
-
-                                showing = false;
-
-                                String reason =
-                                        error.name() + ": " + message;
-
-                                Log.e(TAG, "Show failed: " + reason);
-                                notifyWebFailure(reason);
-                                loadRewardedAd(activePlacement);
-                            }
-
-                            @Override
-                            public void onUnityAdsShowComplete(
-                                    String id,
-                                    UnityAds.UnityAdsShowCompletionState state) {
-
-                                showing = false;
-
-                                if (state ==
-                                        UnityAds.UnityAdsShowCompletionState.COMPLETED) {
-                                    Log.d(TAG, "Ad completed");
-                                    notifyWebComplete();
-                                } else {
-                                    notifyWebFailure("Ad was not completed.");
-                                }
-
-                                loadRewardedAd(activePlacement);
-                            }
-                        }
-                );
-            });
-        }
-    }
-
-    private void notifyWebComplete() {
-        if (webView == null) return;
-
-        webView.post(() -> webView.evaluateJavascript(
-                "if(window.onUnityRewardedComplete)" +
-                        "{window.onUnityRewardedComplete();}",
-                null
-        ));
-    }
-
-    private void notifyWebFailure(String reason) {
-        if (webView == null) return;
-
-        String safeReason = JSONObject.quote(
-                reason == null ? "Unity ad failed." : reason
-        );
-
-        webView.post(() -> webView.evaluateJavascript(
-                "if(window.onUnityRewardedFailed)" +
-                        "{window.onUnityRewardedFailed(" +
-                        safeReason + ");}",
-                null
-        ));
-    }
-
-    @Override
-    protected void onDestroy() {
-        handler.removeCallbacksAndMessages(null);
-
-        if (webView != null) {
-            webView.removeJavascriptInterface("AndroidUnityAds");
-            webView.removeJavascriptInterface("Android");
-            webView.destroy();
-            webView = null;
-        }
-
-        super.onDestroy();
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-        } else {
-            super.onBackPressed();
-        }
-    }
-                                        }
-                
+                            public void onUnityAds
